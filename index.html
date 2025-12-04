@@ -1,0 +1,503 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>확률 체험 게임</title>
+    <style>
+        body { font-family: 'Arial', sans-serif; display: flex; flex-direction: column; align-items: center; padding: 20px; background-color: #f4f4f9; }
+        #game-container { background-color: white; padding: 30px; border-radius: 15px; box-shadow: 0 4px 12px rgba(0, 0, 0, 0.1); width: 90%; max-width: 800px; }
+        #header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px; padding-bottom: 10px; border-bottom: 2px solid #ddd; }
+        .info-box { font-size: 1.2em; font-weight: bold; padding: 10px 15px; border-radius: 8px; }
+        #round-info { background-color: #e6f7ff; color: #0056b3; }
+        #point-info { background-color: #fffbe6; color: #ff9900; }
+        #content { min-height: 400px; display: flex; justify-content: center; align-items: center; flex-direction: column; text-align: center; }
+        .game-selection, .game-area { width: 100%; }
+        
+        /* 기본 버튼 스타일 */
+        button { padding: 10px 20px; margin: 5px; border: none; border-radius: 5px; cursor: pointer; font-size: 1em; transition: all 0.2s ease; }
+        button:hover:not(:disabled) { opacity: 0.9; transform: translateY(-2px); }
+        button:disabled { background-color: #ccc; cursor: not-allowed; transform: none; opacity: 0.6; }
+        
+        .select-btn { background-color: #007bff; color: white; }
+        .select-btn:hover { background-color: #0056b3; }
+        
+        /* 게임 컨트롤 버튼 영역 */
+        .control-buttons-container { display: flex; justify-content: center; gap: 10px; margin-top: 20px; }
+        #play-btn { background-color: #28a745; color: white; font-size: 1.2em; padding: 12px 30px; box-shadow: 0 4px 6px rgba(0,0,0,0.1); }
+        #play-btn:hover:not(:disabled) { background-color: #1e7e34; box-shadow: 0 6px 8px rgba(0,0,0,0.15); }
+        #reset-btn { background-color: #ffc107; color: black; font-size: 1.2em; padding: 12px 30px; box-shadow: 0 4px 6px rgba(0,0,0,0.1); }
+        #reset-btn:hover:not(:disabled) { background-color: #e0a800; }
+
+        .bet-input { padding: 10px; margin: 15px; border: 2px solid #ccc; border-radius: 8px; width: 150px; text-align: center; font-size: 1.2em; }
+        .result-message { margin-top: 20px; font-size: 1.5em; font-weight: bold; min-height: 30px; }
+
+        /* --- 선택 버튼 영역 스타일 --- */
+        #selection-buttons { display: flex; justify-content: center; flex-wrap: wrap; margin: 20px 0; gap: 10px; }
+        .option-btn { background-color: #f8f9fa; border: 2px solid #ddd; color: #333; font-size: 1.2em; font-weight: bold; padding: 15px 25px; border-radius: 12px; min-width: 100px; }
+        .roulette-btn { color: white; font-size: 1.2em; font-weight: bold; padding: 15px 25px; border-radius: 12px; min-width: 80px; border: none; box-shadow: 0 2px 4px rgba(0,0,0,0.2); text-shadow: 0 1px 2px rgba(0,0,0,0.5); }
+
+        /* --- 버튼 선택 시 효과 --- */
+        .option-btn.selected { background-color: #007bff; color: white; border-color: #0056b3; transform: scale(1.1); box-shadow: 0 0 0 4px rgba(0, 123, 255, 0.3); }
+        .roulette-btn.selected { transform: scale(1.15); box-shadow: 0 0 0 5px #333; z-index: 10; }
+        .dice-selection button { background: none; padding: 0; margin: 5px; }
+        .dice-selection button .dice-face { transition: all 0.2s; }
+        .dice-selection button.selected .dice-face { transform: scale(1.15); border-color: #007bff; background-color: #e6f2ff; box-shadow: 0 0 0 4px rgba(0, 123, 255, 0.3); }
+
+        /* --- 게임별 그래픽 스타일 --- */
+        /* 경마 */
+        .horse-track { display: flex; flex-direction: column; align-items: center; margin: 20px 0; width: 100%; }
+        .horse-lane { width: 90%; height: 40px; border-bottom: 2px dashed #555; margin-bottom: 15px; display: flex; align-items: center; position: relative; background-color: #f0f0f0; border-radius: 5px; }
+        /* cubic-bezier를 사용하여 마지막에 부드럽게 멈추도록 설정 */
+        .horse { position: absolute; left: 0; transition: left 5s cubic-bezier(0.25, 1, 0.5, 1); font-size: 2.5em; transform: scaleX(-1); }
+
+        /* 동전 */
+        .coin-display { font-size: 5em; font-weight: bold; margin: 20px auto; display: flex; justify-content: center; align-items: center; width: 150px; height: 150px; background-color: #ffd700; border-radius: 50%; border: 5px solid #daa520; color: #333; box-shadow: 0 4px 8px rgba(0,0,0,0.2); }
+
+        /* 룰렛 */
+        .roulette-container { position: relative; width: 200px; height: 200px; margin: 20px auto; margin-top: 40px; }
+        .roulette-wheel { width: 200px; height: 200px; border-radius: 50%; border: 5px solid #333; position: relative; transition: transform 3s ease-out; overflow: hidden; }
+        .roulette-sector { position: absolute; top: 0; left: 50%; width: 50%; height: 50%; transform-origin: 0 100%; box-sizing: border-box; transform: rotate(var(--angle)) skewY(-67.5deg); border-top: 1px solid #000; }
+        .r-red { background-color: #dc3545; } .r-yellow { background-color: #ffc107; } .r-blue { background-color: #007bff; } .r-green { background-color: #28a745; }
+        .roulette-pointer { position: absolute; top: -25px; left: 50%; transform: translateX(-50%); width: 0; height: 0; border-left: 15px solid transparent; border-right: 15px solid transparent; border-top: 25px solid black; z-index: 10; filter: drop-shadow(0 2px 2px rgba(0,0,0,0.3)); }
+
+        /* 주사위 */
+        .dice-face { display: grid; grid-template-columns: repeat(3, 1fr); grid-template-rows: repeat(3, 1fr); width: 100px; height: 100px; padding: 10px; border: 3px solid #333; border-radius: 15px; background-color: white; box-shadow: inset 0 0 15px rgba(0,0,0,0.1); margin: 20px auto; }
+        .pip { background-color: #222; border-radius: 50%; width: 20px; height: 20px; justify-self: center; align-self: center; opacity: 0; }
+        .dice-1 .pip:nth-child(5) { opacity: 1; }
+        .dice-2 .pip:nth-child(1), .dice-2 .pip:nth-child(9) { opacity: 1; }
+        .dice-3 .pip:nth-child(1), .dice-3 .pip:nth-child(5), .dice-3 .pip:nth-child(9) { opacity: 1; }
+        .dice-4 .pip:nth-child(1), .dice-4 .pip:nth-child(3), .dice-4 .pip:nth-child(7), .dice-4 .pip:nth-child(9) { opacity: 1; }
+        .dice-5 .pip:nth-child(1), .dice-5 .pip:nth-child(3), .dice-5 .pip:nth-child(5), .dice-5 .pip:nth-child(7), .dice-5 .pip:nth-child(9) { opacity: 1; }
+        .dice-6 .pip:nth-child(1), .dice-6 .pip:nth-child(3), .dice-6 .pip:nth-child(4), .dice-6 .pip:nth-child(6), .dice-6 .pip:nth-child(7), .dice-6 .pip:nth-child(9) { opacity: 1; }
+        .dice-face.mini { width: 40px; height: 40px; padding: 4px; border-width: 2px; border-radius: 8px; margin: 0; cursor: pointer; }
+        .dice-face.mini .pip { width: 8px; height: 8px; }
+        .dice-rolling { animation: shake 0.5s infinite; }
+        @keyframes shake { 0% { transform: translate(1px, 1px) rotate(0deg); } 25% { transform: translate(-1px, -2px) rotate(-1deg); } 50% { transform: translate(1px, 2px) rotate(1deg); } 75% { transform: translate(-1px, -1px) rotate(1deg); } 100% { transform: translate(1px, 1px) rotate(0deg); } }
+
+    </style>
+</head>
+<body>
+    <div id="game-container">
+        <div id="header">
+            <div id="round-info" class="info-box">횟수: 0/10</div>
+            <div id="point-info" class="info-box">포인트: 100</div>
+            <button id="change-game-btn" onclick="showGameSelection()">다른 게임</button>
+        </div>
+
+        <div id="content">
+            <div id="game-selection" class="game-selection">
+                <h2>게임 선택</h2>
+                <p>확률을 체험할 게임을 선택하세요.</p>
+                <button class="select-btn" onclick="startGame('coin')">🪙 동전 던지기</button>
+                <button class="select-btn" onclick="startGame('horse')">🐎 경마</button>
+                <button class="select-btn" onclick="startGame('roulette')">🎯 룰렛</button>
+                <button class="select-btn" onclick="startGame('dice')">🎲 주사위</button>
+            </div>
+
+            <div id="game-area" class="game-area" style="display: none;">
+                <h2 id="game-title"></h2>
+                <div id="game-specific-area"></div>
+
+                <div class="game-options">
+                    <p>배팅할 포인트를 입력하고 선택하세요.</p>
+                    <input type="number" id="bet-amount" class="bet-input" min="1" placeholder="배팅 포인트" oninput="validateBet()">
+                    <div id="selection-buttons"></div>
+                    
+                    <div class="control-buttons-container">
+                        <button id="play-btn" onclick="playGame()" disabled>게임 시작</button>
+                        <button id="reset-btn" onclick="resetHorsePositions()" style="display: none;">출발선</button>
+                    </div>
+                </div>
+
+                <div id="result-message" class="result-message"></div>
+            </div>
+
+            <div id="game-end" style="display: none;">
+                <h2>🎉 게임 종료!</h2>
+                <p id="final-score"></p>
+                <button onclick="location.reload()">다시 시작</button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        let currentRound = 0;
+        let currentPoints = 100;
+        let selectedGame = null;
+        let selectedBet = null;
+        let diceInterval = null; 
+        let coinInterval = null;
+        let areHorsesAtStart = true; 
+        let preCalculatedResult = null; // 경마 결과 미리 저장용
+
+        const MAX_ROUNDS = 10;
+        let ANIMATION_DURATION = 3000; 
+        
+        const ROULETTE_COLORS = [
+            '빨강', '노랑', '파랑', '초록', '빨강', '노랑', '파랑', '초록',
+            '빨강', '노랑', '파랑', '초록', '빨강', '노랑', '파랑', '초록'
+        ];
+        const ANGLE_PER_SECTOR = 360 / ROULETTE_COLORS.length;
+
+        const roundInfo = document.getElementById('round-info');
+        const pointInfo = document.getElementById('point-info');
+        const gameSelectionDiv = document.getElementById('game-selection');
+        const gameAreaDiv = document.getElementById('game-area');
+        const gameTitle = document.getElementById('game-title');
+        const gameSpecificArea = document.getElementById('game-specific-area');
+        const betInput = document.getElementById('bet-amount');
+        const selectionButtonsDiv = document.getElementById('selection-buttons');
+        const playButton = document.getElementById('play-btn');
+        const resetButton = document.getElementById('reset-btn');
+        const resultMessage = document.getElementById('result-message');
+        const gameEndDiv = document.getElementById('game-end');
+        const finalScoreP = document.getElementById('final-score');
+
+        updateHeader();
+
+        function updateHeader() {
+            roundInfo.textContent = `횟수: ${currentRound}/${MAX_ROUNDS}`;
+            pointInfo.textContent = `포인트: ${currentPoints}`;
+            if (currentRound >= MAX_ROUNDS) endGame();
+        }
+
+        function showGameSelection() {
+            gameSelectionDiv.style.display = 'block';
+            gameAreaDiv.style.display = 'none';
+            gameEndDiv.style.display = 'none';
+            resetGameControls();
+        }
+
+        function getDiceHTML(number, isMini = false) {
+            const miniClass = isMini ? 'mini' : '';
+            let pipsHTML = '';
+            for(let i=0; i<9; i++) { pipsHTML += '<div class="pip"></div>'; }
+            return `<div class="dice-face dice-${number} ${miniClass}">${pipsHTML}</div>`;
+        }
+
+        function startGame(game) {
+            updateHeader();
+            selectedGame = game;
+            gameSelectionDiv.style.display = 'none';
+            gameAreaDiv.style.display = 'block';
+            resetGameControls();
+
+            ANIMATION_DURATION = 3000;
+            resetButton.style.display = 'none'; 
+
+            switch (game) {
+                case 'coin':
+                    gameTitle.textContent = '🪙 동전 던지기';
+                    gameSpecificArea.innerHTML = '<div class="coin-display">?</div>';
+                    selectionButtonsDiv.innerHTML = `
+                        <button class="option-btn" onclick="selectBet('앞면', this)">앞면</button>
+                        <button class="option-btn" onclick="selectBet('뒷면', this)">뒷면</button>
+                    `;
+                    playButton.textContent = '동전 던지기';
+                    break;
+                case 'horse':
+                    gameTitle.textContent = '🐎 경마';
+                    ANIMATION_DURATION = 5000; 
+                    areHorsesAtStart = true; 
+                    resetButton.style.display = 'inline-block'; 
+                    resetButton.disabled = true; 
+
+                    gameSpecificArea.innerHTML = `
+                        <div class="horse-track">
+                            <div class="horse-lane"><span class="horse" id="horse-1">🐎</span></div>
+                            <div class="horse-lane"><span class="horse" id="horse-2">🐎</span></div>
+                            <div class="horse-lane"><span class="horse" id="horse-3">🐎</span></div>
+                        </div>
+                    `;
+                    selectionButtonsDiv.innerHTML = `
+                        <button class="option-btn" onclick="selectBet('1', this)">1번 말</button>
+                        <button class="option-btn" onclick="selectBet('2', this)">2번 말</button>
+                        <button class="option-btn" onclick="selectBet('3', this)">3번 말</button>
+                    `;
+                    playButton.textContent = '경마 시작';
+                    break;
+                case 'roulette':
+                    gameTitle.textContent = '🎯 룰렛';
+                    let rouletteHTML = `<div class="roulette-container">
+                                        <div class="roulette-pointer"></div>
+                                        <div class="roulette-wheel" id="roulette-wheel">`;
+                    ROULETTE_COLORS.forEach((color, index) => {
+                        const angle = index * ANGLE_PER_SECTOR;
+                        let colorClass = color === '빨강' ? 'r-red' : color === '노랑' ? 'r-yellow' : color === '파랑' ? 'r-blue' : 'r-green';
+                        rouletteHTML += `<div class="roulette-sector ${colorClass}" style="--angle: ${angle}deg;"></div>`;
+                    });
+                    rouletteHTML += `</div></div>`;
+                    gameSpecificArea.innerHTML = rouletteHTML;
+                    selectionButtonsDiv.innerHTML = `
+                        <button class="roulette-btn" onclick="selectBet('빨강', this)" style="background-color: #dc3545;">빨강</button>
+                        <button class="roulette-btn" onclick="selectBet('노랑', this)" style="background-color: #ffc107; color: black;">노랑</button>
+                        <button class="roulette-btn" onclick="selectBet('파랑', this)" style="background-color: #007bff;">파랑</button>
+                        <button class="roulette-btn" onclick="selectBet('초록', this)" style="background-color: #28a745;">초록</button>
+                    `;
+                    playButton.textContent = '룰렛 돌리기';
+                    break;
+                case 'dice':
+                    gameTitle.textContent = '🎲 주사위';
+                    gameSpecificArea.innerHTML = `<div id="main-dice">${getDiceHTML(1)}</div>`;
+                    
+                    let diceButtonsHTML = '<div class="dice-selection">';
+                    for(let i=1; i<=6; i++) {
+                        diceButtonsHTML += `<button onclick="selectBet('${i}', this)">${getDiceHTML(i, true)}</button>`;
+                    }
+                    diceButtonsHTML += '</div>';
+                    selectionButtonsDiv.innerHTML = diceButtonsHTML;
+                    playButton.textContent = '주사위 굴리기';
+                    break;
+            }
+        }
+        
+        function resetHorsePositions() {
+            document.getElementById('horse-1').style.left = '0';
+            document.getElementById('horse-2').style.left = '0';
+            document.getElementById('horse-3').style.left = '0';
+            areHorsesAtStart = true;
+            resetButton.disabled = true; 
+            resultMessage.textContent = ''; 
+            preCalculatedResult = null;
+            
+            // 승자 표시 제거
+            const winnerAnnounce = document.getElementById('winner-announce');
+            if (winnerAnnounce) winnerAnnounce.remove();
+
+            validateBet();
+        }
+
+        function selectBet(betValue, buttonElement) {
+            selectedBet = betValue;
+            
+            const allButtons = selectionButtonsDiv.querySelectorAll('button');
+            allButtons.forEach(btn => btn.classList.remove('selected'));
+            
+            if (buttonElement) {
+                buttonElement.classList.add('selected');
+            }
+            
+            validateBet();
+        }
+
+        function validateBet() {
+            const bet = parseInt(betInput.value);
+            const isValidBet = bet > 0 && bet <= currentPoints;
+            let canPlay = isValidBet && selectedBet !== null;
+
+            if (selectedGame === 'horse') {
+                canPlay = canPlay && areHorsesAtStart;
+            }
+
+            playButton.disabled = !canPlay;
+            
+            if (bet > currentPoints) betInput.value = currentPoints;
+            if (bet < 0) betInput.value = 1;
+            
+            if (selectedGame !== 'horse' || areHorsesAtStart) {
+                 resultMessage.textContent = '';
+            }
+        }
+
+        function playGame() {
+            if (currentRound >= MAX_ROUNDS) { endGame(); return; }
+            const bet = parseInt(betInput.value);
+            if (isNaN(bet) || bet <= 0 || bet > currentPoints || selectedBet === null) {
+                resultMessage.textContent = '❌ 배팅 금액과 항목을 올바르게 선택해주세요.'; return;
+            }
+
+            if (selectedGame === 'horse') {
+                areHorsesAtStart = false;
+            }
+
+            playButton.disabled = true;
+            resetButton.disabled = true; 
+            document.getElementById('change-game-btn').disabled = true;
+            selectionButtonsDiv.querySelectorAll('button').forEach(btn => btn.disabled = true);
+            resultMessage.textContent = '⏳ 게임 진행 중...';
+            resultMessage.style.color = '#007bff';
+
+            // 애니메이션 시작 (경마의 경우 여기서 말이 움직입니다)
+            startAnimation(selectedGame);
+
+            // 지정된 시간(5초) 후에 결과 계산 및 표시
+            setTimeout(() => {
+                processGameResult(bet);
+            }, ANIMATION_DURATION);
+        }
+
+        function startAnimation(game) {
+            switch (game) {
+                case 'coin':
+                    const coinDisplay = gameSpecificArea.querySelector('.coin-display');
+                    if (coinInterval) clearInterval(coinInterval);
+                    let isFront = true;
+                    coinInterval = setInterval(() => {
+                        coinDisplay.textContent = isFront ? '앞' : '뒤';
+                        isFront = !isFront;
+                    }, 100); 
+                    break;
+                case 'horse':
+                    // **경마 로직 변경: 여기서 결과를 미리 계산하고 말을 움직입니다.**
+                    preCalculatedResult = String(Math.floor(Math.random() * 3) + 1); 
+                    
+                    const winnerPosition = 'calc(100% - 70px)'; 
+                    const loserPositions = [ 'calc(60% - 70px)', 'calc(70% - 70px)', 'calc(80% - 70px)'].sort(() => Math.random() - 0.5); 
+                    
+                    // 미리 계산된 결과대로 말을 이동시킴 (5초 애니메이션 시작)
+                    document.getElementById(`horse-${preCalculatedResult}`).style.left = winnerPosition;
+                    let loserIndex = 0;
+                    for (let i = 1; i <= 3; i++) {
+                        if (String(i) !== preCalculatedResult) document.getElementById(`horse-${i}`).style.left = loserPositions[loserIndex++];
+                    }
+                    break;
+                case 'roulette':
+                    const wheel = document.getElementById('roulette-wheel');
+                    wheel.style.transition = 'none';
+                    wheel.style.transform = `rotate(0deg)`;
+                    break;
+                case 'dice':
+                    const mainDiceContainer = document.getElementById('main-dice');
+                    const diceFace = mainDiceContainer.querySelector('.dice-face');
+                    diceFace.classList.add('dice-rolling'); 
+                    
+                    if (diceInterval) clearInterval(diceInterval);
+                    diceInterval = setInterval(() => {
+                        const randomNum = Math.floor(Math.random() * 6) + 1;
+                        mainDiceContainer.innerHTML = getDiceHTML(randomNum);
+                        mainDiceContainer.querySelector('.dice-face').classList.add('dice-rolling');
+                    }, 100); 
+                    break;
+            }
+        }
+
+        function processGameResult(bet) {
+            let result;
+            let winMultiplier = 0; 
+            
+            switch (selectedGame) {
+                case 'coin':
+                    if (coinInterval) { clearInterval(coinInterval); coinInterval = null; }
+                    result = Math.random() < 0.5 ? '앞면' : '뒷면';
+                    winMultiplier = 1;
+                    const coinDisplay = gameSpecificArea.querySelector('.coin-display');
+                    coinDisplay.textContent = result === '앞면' ? '앞' : '뒤';
+                    finalizeGameResult(result, bet, winMultiplier);
+                    break;
+                case 'horse':
+                    // **경마 결과 처리: 아까 미리 계산해둔 결과를 사용**
+                    result = preCalculatedResult;
+                    winMultiplier = 2;
+                    
+                    // 1위 말 표시
+                    gameSpecificArea.insertAdjacentHTML('beforeend', `<p id="winner-announce" style="margin-top: 10px; font-weight: bold; text-align: center;">🏆 1위 말: ${result}번 🏆</p>`);
+                    
+                    finalizeGameResult(result, bet, winMultiplier);
+                    break;
+                case 'roulette':
+                    const resultIndex = Math.floor(Math.random() * 16); 
+                    result = ROULETTE_COLORS[resultIndex];
+                    winMultiplier = 3;
+                    const wheel = document.getElementById('roulette-wheel');
+                    const targetAngle = resultIndex * ANGLE_PER_SECTOR + (ANGLE_PER_SECTOR / 2); 
+                    const totalRotation = 10 * 360 + (360 - targetAngle); 
+                    
+                    wheel.style.transition = `transform ${ANIMATION_DURATION / 1000}s ease-out`;
+                    wheel.style.transform = `rotate(${totalRotation}deg)`; 
+
+                    setTimeout(() => {
+                        finalizeGameResult(result, bet, winMultiplier);
+                    }, ANIMATION_DURATION);
+                    break;
+                case 'dice':
+                    if (diceInterval) { clearInterval(diceInterval); diceInterval = null; }
+                    result = String(Math.floor(Math.random() * 6) + 1);
+                    winMultiplier = 5;
+                    const mainDiceContainer = document.getElementById('main-dice');
+                    mainDiceContainer.innerHTML = getDiceHTML(result);
+                    mainDiceContainer.querySelector('.dice-face').classList.remove('dice-rolling');
+                    finalizeGameResult(result, bet, winMultiplier);
+                    break;
+            }
+        }
+
+        function finalizeGameResult(result, bet, winMultiplier) {
+            const isWinner = result === selectedBet;
+            let message = '';
+            let pointChange = 0;
+
+            if (isWinner) {
+                pointChange = bet * winMultiplier;
+                currentPoints += pointChange;
+                message = `✅ ${selectedBet}(이)가 나왔습니다! ${pointChange} 포인트를 획득했습니다. (총 ${winMultiplier + 1}배)`;
+                resultMessage.style.color = 'green';
+            } else {
+                pointChange = -bet;
+                currentPoints += pointChange;
+                message = `❌ 결과: ${result}! ${bet} 포인트를 잃었습니다.`;
+                resultMessage.style.color = 'red';
+            }
+
+            resultMessage.textContent = message;
+            currentRound++; 
+            updateHeader();
+
+            betInput.value = '';
+            playButton.disabled = true;
+            document.getElementById('change-game-btn').disabled = false;
+            selectionButtonsDiv.querySelectorAll('button').forEach(btn => btn.disabled = false);
+
+            if (selectedGame === 'horse') {
+                resetButton.disabled = false;
+            }
+
+            if (currentPoints <= 0) {
+                currentPoints = 0;
+                updateHeader();
+                endGame("포인트가 모두 소진되었습니다. 😭");
+            } else if (currentRound >= MAX_ROUNDS) {
+                endGame();
+            }
+        }
+
+        function endGame(message = null) {
+            gameAreaDiv.style.display = 'none';
+            gameSelectionDiv.style.display = 'none';
+            gameEndDiv.style.display = 'block';
+            let finalMessage = message || `총 ${MAX_ROUNDS}회의 게임을 완료했습니다!`;
+            if (currentPoints > 100) {
+                finalMessage += ` 최종 ${currentPoints} 포인트로 🎉성공🎉 했습니다!`;
+                finalScoreP.style.color = 'green';
+            } else if (currentPoints === 100) {
+                finalMessage += ` 최종 ${currentPoints} 포인트로 본전입니다.`;
+                finalScoreP.style.color = 'blue';
+            } else {
+                finalMessage += ` 최종 ${currentPoints} 포인트로 😭아쉽게도😭 포인트를 잃었습니다.`;
+                finalScoreP.style.color = 'red';
+            }
+            finalScoreP.innerHTML = finalMessage;
+            document.getElementById('change-game-btn').disabled = true; 
+        }
+
+        function resetGameControls() {
+            betInput.value = '';
+            selectedBet = null;
+            playButton.disabled = true;
+            resetButton.disabled = true; 
+            resultMessage.textContent = '';
+            selectionButtonsDiv.querySelectorAll('button').forEach(btn => {
+                btn.classList.remove('selected');
+                btn.disabled = false;
+            });
+            document.getElementById('change-game-btn').disabled = false;
+            
+            const winnerAnnounce = document.getElementById('winner-announce');
+            if (winnerAnnounce) winnerAnnounce.remove();
+
+            if (diceInterval) { clearInterval(diceInterval); diceInterval = null; }
+            if (coinInterval) { clearInterval(coinInterval); coinInterval = null; }
+        }
+    </script>
+</body>
+</html>
